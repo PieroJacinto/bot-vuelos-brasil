@@ -429,6 +429,18 @@ def fuente_promos(cfg: dict, estado: dict, stats: dict) -> list[dict]:
 # Fuente 4: verificación con Ignav (opcional)
 # ---------------------------------------------------------------------------
 
+def estado_ignav(cfg: dict) -> str:
+    """Dice si Ignav va a poder verificar y lo deja en el log y en el resumen."""
+    if not cfg.get("fuentes", {}).get("ignav_verificacion", True):
+        print("Ignav: desactivado en config.json, se saltea.")
+        return "desactivado"
+    if not os.environ.get("IGNAV_API_KEY"):
+        print("Ignav: sin IGNAV_API_KEY, se saltea.")
+        return "sin configurar"
+    print("Ignav: listo (solo verifica ofertas de Google que pasen el umbral).")
+    return "listo, sin ofertas para verificar"
+
+
 def verificar_ignav(o: Oferta, cfg: dict) -> str:
     key = os.environ.get("IGNAV_API_KEY")
     if not key or o.vuelta is None:
@@ -622,6 +634,7 @@ def main() -> None:
         todas += fuente_aviasales(cfg, ventanas, stats)
     promos = fuente_promos(cfg, estado, stats) if fuentes.get("promos_rss", True) else []
     print(f"Google: {stats['busquedas']} búsquedas, {stats['bloqueos']} bloqueadas, {stats['errores']} con error")
+    stats["fuentes"]["Ignav"] = estado_ignav(cfg)
 
     # Aviso de bloqueo de Google (una vez por día)
     if stats["busquedas"] and (stats["bloqueos"] + stats["errores"]) / stats["busquedas"] > 0.5:
@@ -655,12 +668,18 @@ def main() -> None:
     nuevas = nuevas[: cfg["max_ofertas_por_mensaje"]]
 
     if nuevas:
-        verificadas = 0
-        if fuentes.get("ignav_verificacion", True):
+        verificadas = intentos = 0
+        if stats["fuentes"]["Ignav"].startswith("listo"):
             for _, o in nuevas:
-                if o.fuente == "Google Flights" and verificadas < cfg["ignav_max_verificaciones_por_corrida"]:
+                if o.fuente == "Google Flights" and intentos < cfg["ignav_max_verificaciones_por_corrida"]:
+                    intentos += 1
                     o.verificacion = verificar_ignav(o, cfg)
                     verificadas += 1 if o.verificacion else 0
+                    print(f"Ignav {o.ida.origen}-{o.destino} {o.ida.salida:%d/%m}: {o.verificacion or 'sin respuesta'}")
+            if intentos:
+                stats["fuentes"]["Ignav"] = (f"{verificadas}/{intentos} verificadas" if verificadas
+                                             else "con errores")
+            print(f"Ignav: {verificadas} de {intentos} ofertas verificadas")
         cuerpo = "\n\n".join(fmt_oferta(o, cfg) for _, o in nuevas)
         notificar(f"✈️ <b>Ofertas a Brasil</b>\n\n{cuerpo}\n\n<i>Precios en USD sumando ida + vuelta, "
                   "sin equipaje. Verificá el total antes de comprar.</i>", args.dry_run)
