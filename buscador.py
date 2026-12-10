@@ -30,6 +30,7 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -143,6 +144,20 @@ def buscar_tramos(origen: str, destino: str, dia: date, cfg: dict) -> list[Tramo
     return tramos
 
 
+def buscar_con_reintento(origen: str, destino: str, dia: date, cfg: dict,
+                         intentos: int = 3) -> list[Tramo]:
+    """Google a veces devuelve una página sin datos (~5% de las veces).
+    Reintentamos con una pausa creciente antes de darlo por perdido."""
+    for i in range(intentos):
+        try:
+            return buscar_tramos(origen, destino, dia, cfg)
+        except ValueError:
+            if i == intentos - 1:
+                raise
+            time.sleep(3 * (i + 1))
+    return []
+
+
 def _dt(sd) -> datetime:
     # Google a veces manda la hora como [5] (5:00), [5, 30] o [None, 30] (00:30)
     y, m, d = sd.date
@@ -222,9 +237,19 @@ def telegram(texto: str, dry_run: bool = False) -> None:
         "disable_web_page_preview": "true",
     }).encode()
     req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", data=data)
-    with urllib.request.urlopen(req, timeout=30) as r:
-        if r.status != 200:
-            raise RuntimeError(f"Telegram respondió {r.status}")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            if r.status != 200:
+                raise RuntimeError(f"Telegram respondió {r.status}")
+    except urllib.error.HTTPError as e:
+        detalle = e.read().decode(errors="replace")
+        if e.code in (401, 404):
+            sys.exit("Telegram rechazó el TOKEN (404/401): revisá TELEGRAM_BOT_TOKEN, "
+                     "tiene que ser el que te dio @BotFather, completo.")
+        if e.code == 400 and "chat not found" in detalle:
+            sys.exit("Telegram no encuentra el chat: revisá TELEGRAM_CHAT_ID y asegurate de "
+                     "haberle mandado un mensaje a tu bot primero.")
+        sys.exit(f"Error de Telegram {e.code}: {detalle}")
 
 
 def link_google(c: Combo, pasajeros: int) -> str:
@@ -312,7 +337,7 @@ def main() -> None:
             for d in rango(ida_desde, ida_hasta):
                 busquedas += 1
                 try:
-                    idas += buscar_tramos(origen, destino, d, cfg)
+                    idas += buscar_con_reintento(origen, destino, d, cfg)
                 except Bloqueado as e:
                     bloqueos += 1
                     print("BLOQUEADO", e)
@@ -322,7 +347,7 @@ def main() -> None:
             for d in rango(vta_desde, vta_hasta):
                 busquedas += 1
                 try:
-                    vueltas += buscar_tramos(destino, origen, d, cfg)
+                    vueltas += buscar_con_reintento(destino, origen, d, cfg)
                 except Bloqueado as e:
                     bloqueos += 1
                     print("BLOQUEADO", e)
