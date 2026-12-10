@@ -19,7 +19,7 @@ aviso trae el link de Google Flights para verificar el precio real.
 Uso:
   python buscador.py                 # búsqueda normal
   python buscador.py --dry-run       # busca pero imprime en vez de mandar a Telegram
-  python buscador.py --test-telegram # solo manda un mensaje de prueba
+  python buscador.py --test          # solo manda un mensaje de prueba (Telegram y/o WhatsApp)
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ import argparse
 import html
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -222,14 +223,9 @@ def pasa_umbral(c: Combo, cfg: dict) -> bool:
 # Telegram
 # ---------------------------------------------------------------------------
 
-def telegram(texto: str, dry_run: bool = False) -> None:
-    if dry_run:
-        print("\n----- MENSAJE (dry-run) -----\n" + texto + "\n-----------------------------\n")
-        return
-    token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID")
-    if not token or not chat_id:
-        sys.exit("Faltan TELEGRAM_BOT_TOKEN y/o TELEGRAM_CHAT_ID en las variables de entorno.")
+def _telegram(texto: str) -> None:
+    token = os.environ["TELEGRAM_BOT_TOKEN"]
+    chat_id = os.environ["TELEGRAM_CHAT_ID"]
     data = urllib.parse.urlencode({
         "chat_id": chat_id,
         "text": texto,
@@ -244,12 +240,71 @@ def telegram(texto: str, dry_run: bool = False) -> None:
     except urllib.error.HTTPError as e:
         detalle = e.read().decode(errors="replace")
         if e.code in (401, 404):
-            sys.exit("Telegram rechazó el TOKEN (404/401): revisá TELEGRAM_BOT_TOKEN, "
-                     "tiene que ser el que te dio @BotFather, completo.")
+            raise RuntimeError("Telegram rechazó el TOKEN (404/401): revisá TELEGRAM_BOT_TOKEN, "
+                               "tiene que ser el que te dio @BotFather, completo.")
         if e.code == 400 and "chat not found" in detalle:
-            sys.exit("Telegram no encuentra el chat: revisá TELEGRAM_CHAT_ID y asegurate de "
-                     "haberle mandado un mensaje a tu bot primero.")
-        sys.exit(f"Error de Telegram {e.code}: {detalle}")
+            raise RuntimeError("Telegram no encuentra el chat: revisá TELEGRAM_CHAT_ID y asegurate "
+                               "de haberle mandado un mensaje a tu bot primero.")
+        raise RuntimeError(f"Error de Telegram {e.code}: {detalle}")
+
+
+def _html_a_whatsapp(texto: str) -> str:
+    """WhatsApp no entiende HTML: <b>x</b> -> *x*, <i>x</i> -> _x_, links -> URL suelta."""
+    t = re.sub(r'<a href="([^"]+)">([^<]+)</a>', lambda m: f"{m.group(2)}: {html.unescape(m.group(1))}", texto)
+    t = re.sub(r"</?b>", "*", t)
+    t = re.sub(r"</?i>", "_", t)
+    t = re.sub(r"<[^>]+>", "", t)
+    return html.unescape(t)
+
+
+def _whatsapp(texto: str) -> None:
+    """WhatsApp vía CallMeBot (gratis, uso personal). Manda trozos de hasta 1000 caracteres."""
+    phone = os.environ["WHATSAPP_PHONE"]
+    apikey = os.environ["CALLMEBOT_APIKEY"]
+    plano = _html_a_whatsapp(texto)
+    trozos, actual = [], ""
+    for bloque in plano.split("\n\n"):
+        if actual and len(actual) + len(bloque) + 2 > 1000:
+            trozos.append(actual)
+            actual = bloque
+        else:
+            actual = f"{actual}\n\n{bloque}" if actual else bloque
+    if actual:
+        trozos.append(actual)
+    for i, trozo in enumerate(trozos):
+        url = ("https://api.callmebot.com/whatsapp.php?"
+               + urllib.parse.urlencode({"phone": phone, "text": trozo, "apikey": apikey}))
+        with urllib.request.urlopen(url, timeout=60) as r:
+            cuerpo = r.read().decode(errors="replace")
+            if r.status != 200 or "apikey is invalid" in cuerpo.lower():
+                raise RuntimeError(f"CallMeBot respondió {r.status}: {cuerpo[:300]}")
+        if i < len(trozos) - 1:
+            time.sleep(5)   # CallMeBot no quiere mensajes muy seguidos
+
+
+def notificar(texto: str, dry_run: bool = False) -> None:
+    """Manda el mensaje por todos los canales configurados (Telegram y/o WhatsApp)."""
+    if dry_run:
+        print("\n----- MENSAJE (dry-run) -----\n" + texto + "\n-----------------------------\n")
+        return
+    canales = []
+    if os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"):
+        canales.append(("Telegram", _telegram))
+    if os.environ.get("WHATSAPP_PHONE") and os.environ.get("CALLMEBOT_APIKEY"):
+        canales.append(("WhatsApp", _whatsapp))
+    if not canales:
+        sys.exit("No hay ningún canal configurado: cargá TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID "
+                 "y/o WHATSAPP_PHONE + CALLMEBOT_APIKEY.")
+    errores = []
+    for nombre, enviar in canales:
+        try:
+            enviar(texto)
+            print(f"Mensaje enviado por {nombre}")
+        except Exception as e:
+            print(f"FALLÓ el envío por {nombre}: {e}")
+            errores.append(nombre)
+    if len(errores) == len(canales):
+        sys.exit("No se pudo mandar el mensaje por ningún canal.")
 
 
 def link_google(c: Combo, pasajeros: int) -> str:
@@ -308,11 +363,11 @@ def guardar_estado(estado: dict) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--test-telegram", action="store_true")
+    ap.add_argument("--test", "--test-telegram", dest="test", action="store_true")
     args = ap.parse_args()
 
-    if args.test_telegram:
-        telegram("✅ Bot de vuelos a Brasil conectado. Te aviso cuando aparezca algo barato.", args.dry_run)
+    if args.test:
+        notificar("✅ Bot de vuelos a Brasil conectado. Te aviso cuando aparezca algo barato.", args.dry_run)
         return
 
     cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
@@ -329,7 +384,7 @@ def main() -> None:
         return
 
     todos: list[Combo] = []
-    busquedas = bloqueos = 0
+    busquedas = bloqueos = errores = 0
     for destino in nombres:
         idas: list[Tramo] = []
         vueltas: list[Tramo] = []
@@ -342,6 +397,7 @@ def main() -> None:
                     bloqueos += 1
                     print("BLOQUEADO", e)
                 except Exception as e:  # red, parseo, etc.: seguimos con el resto
+                    errores += 1
                     print("ERROR", origen, destino, d, type(e).__name__, e)
                 time.sleep(cfg["pausa_entre_busquedas_seg"])
             for d in rango(vta_desde, vta_hasta):
@@ -352,6 +408,7 @@ def main() -> None:
                     bloqueos += 1
                     print("BLOQUEADO", e)
                 except Exception as e:
+                    errores += 1
                     print("ERROR", destino, origen, d, type(e).__name__, e)
                 time.sleep(cfg["pausa_entre_busquedas_seg"])
 
@@ -359,16 +416,17 @@ def main() -> None:
         print(f"{destino}: {len(idas)} idas, {len(vueltas)} vueltas, {len(combos)} combinaciones")
         todos += combos
 
-    print(f"Búsquedas: {busquedas}, bloqueadas: {bloqueos}")
+    print(f"Búsquedas: {busquedas}, bloqueadas: {bloqueos}, con error: {errores}")
 
     # Si Google bloqueó la mayoría, avisar (una vez por día) y cortar
-    if busquedas and bloqueos / busquedas > 0.5:
+    if busquedas and (bloqueos + errores) / busquedas > 0.5:
         if estado.get("ultimo_aviso_bloqueo") != hoy.isoformat():
-            telegram("⚠️ Google Flights bloqueó la mayoría de las búsquedas de hoy. "
+            notificar(f"⚠️ Fallaron {bloqueos + errores} de {busquedas} búsquedas en Google Flights. "
                      "Si sigue pasando, puede que haya que actualizar la librería faster-flights.",
                      args.dry_run)
             estado["ultimo_aviso_bloqueo"] = hoy.isoformat()
-        guardar_estado(estado)
+        if not args.dry_run:  # las pruebas no marcan nada como avisado
+            guardar_estado(estado)
         return
 
     # Agrupa por destino y tipo de salida ("⭐ viernes noche", "⭐ sábado noche"
@@ -400,7 +458,7 @@ def main() -> None:
 
     if nuevas:
         cuerpo = "\n\n".join(fmt_combo(c, cfg, nombres) for _, c in nuevas)
-        telegram(f"✈️ <b>Ofertas a Brasil</b>\n\n{cuerpo}\n\n"
+        notificar(f"✈️ <b>Ofertas a Brasil</b>\n\n{cuerpo}\n\n"
                  "<i>Precio sumando ida + vuelta en Google Flights. Verificá el total y el equipaje antes de comprar.</i>",
                  args.dry_run)
         for grupo, c in nuevas:
@@ -408,6 +466,12 @@ def main() -> None:
                                          "viaje": c.clave}
 
     # Resumen diario (aunque no haya ofertas), para saber que el bot sigue vivo
+    elif cfg.get("resumen_diario") and estado.get("ultimo_resumen") != hoy.isoformat() and not todos:
+        notificar(f"📊 <b>Resumen del día</b>\n\nNo encontré ninguna combinación de ida y vuelta "
+                  f"({busquedas} búsquedas, {bloqueos + errores} con error). Revisá el log en GitHub Actions.",
+                  args.dry_run)
+        estado["ultimo_resumen"] = hoy.isoformat()
+
     elif cfg.get("resumen_diario") and estado.get("ultimo_resumen") != hoy.isoformat() and todos:
         mas_barato = min(todos, key=lambda c: c.precio_pp)
         pref = [c for c in todos if ventana_preferida(c.ida.salida)]
@@ -416,10 +480,11 @@ def main() -> None:
         if pref:
             texto += "\n\nLo más barato saliendo viernes/sábado a la noche:\n" + \
                      fmt_combo(min(pref, key=lambda c: c.precio_pp), cfg, nombres)
-        telegram(texto, args.dry_run)
+        notificar(texto, args.dry_run)
         estado["ultimo_resumen"] = hoy.isoformat()
 
-    guardar_estado(estado)
+    if not args.dry_run:  # las pruebas no marcan nada como avisado
+        guardar_estado(estado)
     print("Listo", datetime.now(timezone.utc).isoformat())
 
 
