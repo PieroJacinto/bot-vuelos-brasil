@@ -4,7 +4,7 @@ on:
   schedule:
     # GitHub usa hora UTC. Esto corre 4 veces por día:
     # 03:17, 09:17, 15:17 y 21:17 UTC = 00:17, 06:17, 12:17 y 18:17 en Buenos Aires.
-    - cron: "17 3,9,15,21 * * *"
+    - cron: "17 */3 * * *"
   workflow_dispatch: {}   # botón "Run workflow" para correrlo a mano
 
 permissions:
