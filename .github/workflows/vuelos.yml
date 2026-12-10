@@ -2,8 +2,8 @@ name: Buscar vuelos baratos a Brasil
 
 on:
   schedule:
-    # GitHub usa hora UTC. Esto corre 4 veces por día:
-    # 03:17, 09:17, 15:17 y 21:17 UTC = 00:17, 06:17, 12:17 y 18:17 en Buenos Aires.
+    # GitHub usa hora UTC. Corre cada 3 horas (8 veces por día).
+    # En Buenos Aires: 00:17, 03:17, 06:17, 09:17, 12:17, 15:17, 18:17 y 21:17.
     - cron: "17 */3 * * *"
   workflow_dispatch: {}   # botón "Run workflow" para correrlo a mano
 
@@ -41,4 +41,14 @@ jobs:
           git config user.name "bot-vuelos"
           git config user.email "bot-vuelos@users.noreply.github.com"
           git add state.json || true
-          git diff --cached --quiet || (git commit -m "Actualizar ofertas avisadas" && git push)
+          if git diff --cached --quiet; then
+            echo "Sin cambios en state.json"
+            exit 0
+          fi
+          git commit -m "Actualizar ofertas avisadas"
+          # Si mientras buscaba subiste algo al repo, primero lo trae y después guarda
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            sleep 5
+          done
+          echo "No se pudo guardar state.json (no afecta los avisos ya enviados)"
