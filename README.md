@@ -1,83 +1,68 @@
 # Bot de vuelos baratos a Brasil ✈️
 
-Busca en Google Flights vuelos Buenos Aires → Nordeste de Brasil y te avisa por Telegram cuando hay algo bajo el umbral. Corre gratis en GitHub Actions, 4 veces por día.
+Busca vuelos Buenos Aires → Nordeste de Brasil que entren en tus vacaciones y te avisa por Telegram y/o WhatsApp. Corre gratis en GitHub Actions cada 3 horas.
 
-## Archivos
+## Qué busca
 
-| Archivo | Qué hace |
-|---|---|
-| `buscador.py` | La lógica: busca tramos de ida y de vuelta, arma combinaciones, filtra por umbral y avisa |
-| `config.json` | Destinos, fechas, umbrales. Todo lo que querés tocar está acá |
-| `requirements.txt` | Dependencias (`faster-flights`) |
-| `state.json` | Lo que ya te avisó, para no repetir (lo actualiza el bot solo) |
-| `.github/workflows/vuelos.yml` | El cron de GitHub Actions |
+- **Origen:** EZE y AEP.
+- **Destinos:** Maceió, Recife, Natal, Salvador y Porto Seguro (se cambian en `config.json`).
+- **Regla de vacaciones:** 14 días corridos de lunes a domingo. El viaje tiene que entrar entre el **viernes anterior desde las 21:00** y el **domingo antes de volver a trabajar**. Se prueban varios lunes de inicio posibles (`lunes_de_inicio_posibles`).
+- **Mínimo 8 días de viaje.** Cada aviso dice "X de 16 días" para que veas cuántos días de vacaciones aprovechás.
+- **Directo o con 1 escala**, máximo 14 h por tramo.
 
-## 1. Crear el bot de Telegram (5 min)
+## Fuentes
 
-1. Instalá Telegram en el celu y creá tu cuenta.
-2. Buscá **@BotFather**, mandale `/newbot`, elegí un nombre (ej. `Vuelos Brasil Piero`) y un usuario que termine en `bot` (ej. `vuelos_piero_bot`).
-3. BotFather te da un **token** tipo `123456789:AAH...`. Guardalo: es tu `TELEGRAM_BOT_TOKEN`.
-4. Abrí el chat con tu bot nuevo y mandale cualquier mensaje (ej. `hola`). Esto es obligatorio: un bot no puede escribirte si vos no le escribiste primero.
-5. En el navegador abrí `https://api.telegram.org/bot<TU_TOKEN>/getUpdates` (reemplazá `<TU_TOKEN>`).
-6. Buscá `"chat":{"id":123456789` → ese número es tu `TELEGRAM_CHAT_ID`.
+| Fuente | Qué aporta | Costo | Qué necesita |
+|---|---|---|---|
+| Google Flights (faster-flights) | Precios en vivo, la fuente principal | Gratis | Nada |
+| Aviasales (Travelpayouts Data API) | Precios en caché de otros usuarios (últimas 48 h) + links de afiliado | Gratis | Secret `TRAVELPAYOUTS_TOKEN` (y opcional `TRAVELPAYOUTS_MARKER`) |
+| RSS de promociones-aereas.com.ar | Promos de bancos, ventas flash, paquetes | Gratis | Nada |
+| Ignav | Verifica las ofertas como ida y vuelta real antes de avisarte | 1.000 consultas gratis (el bot usa muy pocas) | Secret `IGNAV_API_KEY` |
 
-## 2. Probarlo en tu compu (Windows, PowerShell)
+Las fuentes que no configures se saltean solas. Se pueden apagar en `config.json` → `fuentes`.
 
-```powershell
-cd ruta\a\bot-vuelos-brasil
+## Avisos
+
+- **✈️ Ofertas:** combinaciones bajo el umbral (US$400 directo / US$380 con escala, por persona). La más barata de cada destino, separando las ⭐ (salida viernes o sábado a la noche). No repite salvo que baje US$15 o pasen 7 días.
+- **📉 Bajó el mínimo:** si el mejor precio de un destino baja 5% o más respecto del mínimo que vio, aunque no llegue al umbral.
+- **🏷️ Promos:** publicaciones nuevas del RSS que mencionan Brasil o tus destinos.
+- **📊 Resumen diario:** después de las 8 de la mañana, el mejor precio por destino con tendencia contra ayer (▲▼) y el estado de cada fuente.
+- **⚠️ Errores:** si Google bloquea la mayoría de las búsquedas.
+
+## Configurar las fuentes opcionales
+
+### Aviasales / Travelpayouts (gratis)
+1. Registrate en travelpayouts.com.
+2. Conectate al programa **Aviasales**.
+3. En tu perfil, copiá el **API token** y tu **marker** (ID de afiliado).
+4. En GitHub → Settings → Secrets and variables → Actions, creá `TRAVELPAYOUTS_TOKEN` y `TRAVELPAYOUTS_MARKER`.
+
+### Ignav (gratis hasta 1.000 consultas)
+1. Creá una cuenta en ignav.com (no pide tarjeta).
+2. Copiá tu API key y creá el secret `IGNAV_API_KEY`.
+3. El bot solo lo usa para verificar hasta 3 ofertas por corrida, y únicamente cuando hay algo bajo el umbral.
+
+### WhatsApp (CallMeBot, gratis para uso personal)
+1. Agendá el número de CallMeBot (está en callmebot.com) y mandale: `I allow callmebot to send me messages`.
+2. Te responde con tu APIKEY.
+3. Creá los secrets `WHATSAPP_PHONE` (ej. `+5491123456789`) y `CALLMEBOT_APIKEY`.
+
+## Probar en tu compu
+
+```bash
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+source .venv/Scripts/activate     # Git Bash en Windows (en Linux/WSL: source .venv/bin/activate)
 pip install -r requirements.txt
-
-# Prueba rápida sin Telegram: busca e imprime en pantalla
-python buscador.py --dry-run
-
-# Prueba de Telegram
-$env:TELEGRAM_BOT_TOKEN="123456789:AAH..."
-$env:TELEGRAM_CHAT_ID="123456789"
-python buscador.py --test-telegram
+python buscador.py --dry-run      # busca e imprime; no manda nada ni guarda estado
+python buscador.py --test         # manda un mensaje de prueba por los canales configurados
 ```
 
-Tip: para una prueba rápida, en `config.json` dejá un solo destino (ej. `"MCZ": "Maceió"`) y un solo origen (`["EZE"]`). La búsqueda completa hace ~500 consultas y tarda 15–20 min.
+Para `--test` y las fuentes opcionales, exportá antes las variables (`export TELEGRAM_BOT_TOKEN=...`, etc.).
 
-Si `--dry-run` imprime `MCZ: 0 idas, 0 vueltas` o muchos `BLOQUEADO`, avisame: puede que Google haya cambiado algo y haya que actualizar la librería.
+## Limitaciones
 
-## 3. Subirlo a GitHub para que corra solo
-
-1. Creá un repo nuevo en GitHub (ej. `bot-vuelos-brasil`). Recomiendo **público**: en repos públicos GitHub Actions es gratis sin límite de minutos; en privados tenés 2.000 min/mes y este bot usa ~1.500–2.000. Los tokens NO quedan públicos (van como Secrets).
-2. Subí los archivos:
-   ```powershell
-   git init
-   git add .
-   git commit -m "Bot de vuelos"
-   git branch -M main
-   git remote add origin https://github.com/<tu-usuario>/bot-vuelos-brasil.git
-   git push -u origin main
-   ```
-3. En el repo: **Settings → Secrets and variables → Actions → New repository secret**. Creá dos:
-   - `TELEGRAM_BOT_TOKEN`
-   - `TELEGRAM_CHAT_ID`
-4. Pestaña **Actions** → elegí "Buscar vuelos baratos a Brasil" → **Run workflow** para probarlo a mano.
-5. Desde ahí corre solo 4 veces por día (00:17, 06:17, 12:17 y 18:17 hora argentina).
-
-Si el repo es privado, cambiá el cron en `vuelos.yml` a 2 veces por día para no pasarte de los minutos gratis: `cron: "17 9,21 * * *"`.
-
-## Qué te va a llegar
-
-- **✈️ Ofertas a Brasil**: cuando una combinación ida + vuelta queda bajo el umbral. Te manda la más barata de cada destino, y aparte la mejor que sale viernes o sábado a la noche (marcada con ⭐). No repite la misma oferta salvo que baje US$15 o más, o que pasen 7 días.
-- **📊 Resumen del día**: una vez por día, si no hubo nada bajo el umbral, te dice lo más barato que vio. Sirve para saber que el bot está vivo y ver cómo se mueven los precios. Lo apagás con `"resumen_diario": false`.
-- **⚠️ Bloqueo**: si Google bloquea la mayoría de las búsquedas.
-
-## Ajustes en `config.json`
-
-- `umbral_usd_por_persona_directo` / `..._con_escala`: precio ida y vuelta por persona en USD.
-- `ida_desde`, `ida_hasta`, `vuelta_hasta`, `estadia_min_dias`, `estadia_max_dias`: fechas.
-- `destinos`: agregá `"JPA": "João Pessoa"`, `"FOR": "Fortaleza"`, etc. Cada destino suma ~120 búsquedas por corrida.
-- `origenes`: `["EZE", "AEP"]`.
-
-## Limitaciones (para que sepas qué esperar)
-
-- Usa `faster-flights`, un scraper **no oficial** de Google Flights. Si Google cambia su web, puede dejar de andar hasta que la librería se actualice (`pip install -U faster-flights`).
-- El precio es la **suma de dos tramos de solo ida**, en USD y visto desde los servidores de GitHub (EE. UU.). Con low cost (JetSMART, GOL) es fiel; con LATAM/Aerolíneas el ida y vuelta real puede variar. Por eso cada aviso trae el link para verificar.
-- El precio no incluye equipaje: JetSMART suele incluir solo objeto personal.
-- GitHub puede pausar los workflows programados de un repo sin actividad por 60 días; si pasa, se reactiva con un clic en la pestaña Actions.
+- `faster-flights` es un scraper **no oficial** de Google Flights: sirve para uso personal, pero puede dejar de andar si Google cambia algo.
+- El precio de Google es la **suma de dos tramos de solo ida** en USD. Con low cost es fiel; con LATAM o Aerolíneas el ida y vuelta real puede variar (para eso está la verificación de Ignav).
+- Aviasales muestra precios **en caché**: pueden haber cambiado. Siempre abrí el link antes de comprar.
+- Ningún precio incluye equipaje.
+- Antes de editar archivos en tu compu, hacé siempre `git pull` (el bot guarda `state.json` en el repo).

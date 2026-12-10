@@ -7,18 +7,46 @@
     "SSA": "Salvador",
     "BPS": "Porto Seguro"
   },
-  "ida_desde": "2027-02-11",
-  "ida_hasta": "2027-03-08",
-  "vuelta_hasta": "2027-03-22",
-  "estadia_min_dias": 7,
-  "estadia_max_dias": 16,
+
+  "vacaciones": {
+    "lunes_de_inicio_posibles": ["2027-02-15", "2027-02-22", "2027-03-01", "2027-03-08"],
+    "dias_corridos": 14,
+    "salida_viernes_desde_hora": 21,
+    "min_dias_de_viaje": 8
+  },
+
   "max_escalas": 1,
   "max_horas_por_tramo": 14,
   "pasajeros": 2,
+
   "umbral_usd_por_persona_directo": 400,
   "umbral_usd_por_persona_con_escala": 380,
   "rebaja_minima_para_reavisar_usd": 15,
+
+  "aviso_minimo_historico": true,
+  "baja_minima_historico_pct": 5,
+
+  "resumen_diario": true,
+  "resumen_desde_hora_arg": 8,
+
   "max_ofertas_por_mensaje": 5,
   "pausa_entre_busquedas_seg": 1.5,
-  "resumen_diario": true
+
+  "fuentes": {
+    "google_flights": true,
+    "aviasales": true,
+    "promos_rss": true,
+    "ignav_verificacion": true
+  },
+
+  "aviasales_origen": "BUE",
+  "aviasales_market": "ar",
+
+  "promos_rss": ["https://promociones-aereas.com.ar/feed/"],
+  "promos_palabras": ["brasil", "maceio", "maragogi", "milagres", "natal", "pipa", "recife",
+                      "porto de galinhas", "salvador", "porto seguro", "joao pessoa",
+                      "fortaleza", "jericoacoara", "aracaju", "nordeste"],
+  "promos_max_horas_antiguedad": 48,
+
+  "ignav_max_verificaciones_por_corrida": 3
 }
