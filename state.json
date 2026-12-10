@@ -1,5 +1,26 @@
 {
   "avisados": {},
-  "ultimo_resumen": null,
-  "ultimo_aviso_bloqueo": null
+  "ultimo_resumen": "2026-12-10",
+  "ultimo_aviso_bloqueo": null,
+  "minimos": {
+    "MCZ": 647,
+    "REC": 577,
+    "NAT": 633,
+    "SSA": 561,
+    "BPS": 451
+  },
+  "ayer": {
+    "MCZ": 647,
+    "REC": 577,
+    "NAT": 633,
+    "SSA": 561,
+    "BPS": 451
+  },
+  "promos_vistas": [
+    "https://promociones-aereas.com.ar/2026/12/vuelos-directos-a-natal-desde-aeroparque-ideal-para-conocer-pipa-y-maracajau-jetsmart-rt-p.html",
+    "https://promociones-aereas.com.ar/2026/12/paquetes-a-recife-vuelos-y-hotel-con-desayuno-desde-buenos-aires-latam-pa-p.html",
+    "https://promociones-aereas.com.ar/2026/12/excelentes-paquetes-rio-vuelos-directos-y-hotel-en-copacabana-con-desayuno-desde-buenos-aires-gol-pa-p.html",
+    "https://promociones-aereas.com.ar/2026/12/paquetes-a-porto-de-galinhas-vuelos-directos-y-hotel-con-desayuno-o-media-pension-elegi-la-opcion-que-mas-te-guste-jetsmart-pa-p.html",
+    "https://promociones-aereas.com.ar/2026/12/all-inclusive-en-maragogi-tienen-en-cuotas-y-tarifa-flexible-para-completar-los-vuelos-a-recife-ho-p.html"
+  ]
 }
