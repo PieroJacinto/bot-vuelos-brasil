@@ -1,0 +1,44 @@
+name: Buscar vuelos baratos a Brasil
+
+on:
+  schedule:
+    # GitHub usa hora UTC. Esto corre 4 veces por día:
+    # 03:17, 09:17, 15:17 y 21:17 UTC = 00:17, 06:17, 12:17 y 18:17 en Buenos Aires.
+    - cron: "17 3,9,15,21 * * *"
+  workflow_dispatch: {}   # botón "Run workflow" para correrlo a mano
+
+permissions:
+  contents: write         # para guardar state.json (ofertas ya avisadas)
+
+concurrency:
+  group: vuelos
+  cancel-in-progress: false
+
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Buscar vuelos
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python buscador.py
+
+      - name: Guardar ofertas avisadas
+        if: always()
+        run: |
+          git config user.name "bot-vuelos"
+          git config user.email "bot-vuelos@users.noreply.github.com"
+          git add state.json || true
+          git diff --cached --quiet || (git commit -m "Actualizar ofertas avisadas" && git push)

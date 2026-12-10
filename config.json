@@ -1,0 +1,24 @@
+{
+  "origenes": ["EZE", "AEP"],
+  "destinos": {
+    "MCZ": "Maceió",
+    "REC": "Recife",
+    "NAT": "Natal",
+    "SSA": "Salvador",
+    "BPS": "Porto Seguro"
+  },
+  "ida_desde": "2027-02-11",
+  "ida_hasta": "2027-03-08",
+  "vuelta_hasta": "2027-03-22",
+  "estadia_min_dias": 7,
+  "estadia_max_dias": 16,
+  "max_escalas": 1,
+  "max_horas_por_tramo": 14,
+  "pasajeros": 2,
+  "umbral_usd_por_persona_directo": 400,
+  "umbral_usd_por_persona_con_escala": 380,
+  "rebaja_minima_para_reavisar_usd": 15,
+  "max_ofertas_por_mensaje": 5,
+  "pausa_entre_busquedas_seg": 1.5,
+  "resumen_diario": true
+}
