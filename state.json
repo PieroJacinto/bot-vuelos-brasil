@@ -1,6 +1,6 @@
 {
   "avisados": {},
-  "ultimo_resumen": "2026-12-10",
+  "ultimo_resumen": "2026-12-12",
   "ultimo_aviso_bloqueo": null,
   "minimos": {
     "MCZ": 647,
@@ -10,10 +10,10 @@
     "BPS": 451
   },
   "ayer": {
-    "MCZ": 647,
-    "REC": 577,
-    "NAT": 633,
-    "SSA": 561,
+    "MCZ": 619,
+    "REC": 486,
+    "NAT": 622,
+    "SSA": 559,
     "BPS": 451
   },
   "promos_vistas": [
@@ -26,6 +26,11 @@
     "https://promociones-aereas.com.ar/2026/12/rio-de-janeiro-hoteles-con-excelente-tarifa-por-noche-para-dos-personas-ho-p-2.html",
     "https://promociones-aereas.com.ar/2026/12/hermosos-paquetes-a-angra-dos-reis-vuelos-directos-hotel-desde-buenos-aires-gol-pa-p.html",
     "https://promociones-aereas.com.ar/2026/12/hoteles-en-buzios-por-noche-para-dos-personas-opciones-en-verano-y-en-cuotas-ho-p.html",
-    "https://promociones-aereas.com.ar/2026/12/vuelos-directos-a-porto-seguro-con-carry-on-y-en-tres-y-seis-cuotas-jetsmart-rt-p.html"
+    "https://promociones-aereas.com.ar/2026/12/vuelos-directos-a-porto-seguro-con-carry-on-y-en-tres-y-seis-cuotas-jetsmart-rt-p.html",
+    "https://promociones-aereas.com.ar/2026/12/vuelos-directos-a-recife-desde-buenos-aires-para-visitar-maragogi-y-porto-de-galinhas-rt-p.html",
+    "https://promociones-aereas.com.ar/2026/12/maragogi-te-espera-paquetes-vuelos-y-hotel-con-desayuno-desde-buenos-aires-latam-pa-p.html",
+    "https://promociones-aereas.com.ar/2026/12/nordeste-brasilero-paquetes-a-isla-de-boipeba-vuelos-y-hotel-con-desayuno-desde-buenos-aires-latam-pa-p.html",
+    "https://promociones-aereas.com.ar/2026/12/vuelos-directos-a-florianopolis-en-verano-desde-buenos-aires-latam-rt-p.html",
+    "https://promociones-aereas.com.ar/2026/12/mas-off-en-all-inclusive-en-florianopolis-tiene-descuento-en-un-pago-cupon-ho-p.html"
   ]
 }
